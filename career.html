@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나의 진로 희망</title>
+<style>
+  :root{
+    --bg:#f6f4ef; --card:#ffffff; --ink:#1f2a37; --muted:#6b7280; --line:#e5e1d8;
+    --main:#1e5aa8; --main-soft:#e8f0fb; --accent:#f08a24; --ok:#1f8a5b; --err:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:760px;margin:0 auto;padding:24px 16px 60px}
+  .jobmsg{color:var(--err);font-size:14px;font-weight:700;margin-top:6px}
+  .jobmsg:empty{display:none}
+  .jobnote{font-weight:400}
+  .note{margin:-6px 0 10px 38px;font-size:14px;color:var(--muted)}
+  .title{font-size:26px;margin:6px 0 18px;letter-spacing:-0.5px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:22px 20px;margin-bottom:16px}
+  .step{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+  .num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--main);color:#fff;
+    font-weight:700;font-size:14px;display:grid;place-items:center}
+  .step h2{font-size:19px;margin:0;letter-spacing:-0.3px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  label.f{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px}
+  select,input[type=text],textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);
+    border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+  select:focus,input:focus,textarea:focus{outline:none;border-color:var(--main);
+    box-shadow:0 0 0 3px var(--main-soft)}
+  textarea{min-height:110px;resize:vertical}
+  .themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+  .theme{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 8px;
+    font:inherit;font-size:15px;cursor:pointer;display:flex;align-items:center;gap:6px;
+    justify-content:center;color:var(--ink);transition:all .12s}
+  .theme:hover{border-color:var(--main)}
+  .theme.on{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
+  .theme .ic{font-size:18px}
+  .unsure{display:flex;align-items:center;gap:8px;margin-top:14px;padding:12px 14px;
+    background:#fff7ee;border:1.5px dashed #f3c48f;border-radius:12px;cursor:pointer;font-size:15px}
+  .unsure input{width:18px;height:18px;accent-color:var(--accent)}
+  .jobs-area{margin-top:18px}
+  .jobs-area h3{font-size:15px;margin:16px 0 8px;color:var(--main);display:flex;align-items:center;gap:6px}
+  .jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+  .job{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:12px;
+    padding:10px 12px;cursor:pointer;font:inherit;color:var(--ink);transition:all .12s}
+  .job:hover{border-color:var(--accent)}
+  .job b{display:block;font-size:15px}
+  .job span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+  .job.on{border-color:var(--accent);background:#fff4e8}
+  .job.on b::after{content:" ✓";color:var(--accent)}
+  .more{display:inline-block;margin-top:12px;font-size:14px;color:var(--main);font-weight:700;text-decoration:none}
+  .more:hover{text-decoration:underline}
+  .picked{margin-top:18px}
+  .disabled{opacity:.35;pointer-events:none}
+  .submit{width:100%;font:inherit;font-size:18px;font-weight:700;color:#fff;background:var(--main);
+    border:none;border-radius:14px;padding:16px;cursor:pointer;margin-top:6px}
+  .submit:hover{background:#174a8c}
+  .submit:disabled{background:#9db4d6;cursor:wait}
+  .msg{margin-top:12px;font-size:15px;font-weight:700;text-align:center}
+  .msg.err{color:var(--err)}
+  .done{text-align:center;padding:40px 22px}
+  .done .big{font-size:52px}
+  .done h2{margin:8px 0 6px}
+  .done .box{display:inline-block;margin-top:14px;background:var(--main-soft);border-radius:12px;
+    padding:12px 18px;font-size:16px}
+  .done button{margin-top:22px;font:inherit;font-size:15px;border:1.5px solid var(--main);color:var(--main);
+    background:#fff;border-radius:10px;padding:10px 18px;cursor:pointer}
+  @media (max-width:560px){
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="title">나의 진로 희망</h1>
+  <form id="form" autocomplete="off">
+    <section class="card">
+      <div class="step"><div class="num">1</div><h2>학번 입력</h2></div>
+      <div class="row2">
+        <div><label class="f" for="sid">학번</label><input type="text" id="sid" inputmode="numeric" maxlength="5" placeholder="10312"></div>
+        <div><label class="f" for="name">이름</label><input type="text" id="name" maxlength="20" placeholder="홍길동"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="step"><div class="num">2</div><h2>관심 있는 분야의 직업 예시를 보고 희망 직업 쓰기</h2></div>
+      <div id="themeBox">
+        <div class="themes" id="themes"></div>
+      </div>
+      <label class="unsure"><input type="checkbox" id="exploring"> 아직 정하지 못했어요</label>
+      <div class="jobs-area" id="jobsArea"></div>
+      <div class="picked" id="pickedBox">
+        <label class="f" for="job">나의 희망 직업 <span class="jobnote">(직업을 여러 개 체크할 경우, 맨 앞의 직업만 생기부에 입력됩니다)</span></label>
+        <input type="text" id="job" maxlength="100">
+        <div class="jobmsg" id="jobMsg"></div>
+        <a class="more" href="https://www.career.go.kr/cloud/w/job/list" target="_blank" rel="noopener">커리어넷 직업백과에서 더 찾아보기 →</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="step"><div class="num">3</div><h2>직업을 희망하는 이유</h2></div>
+      <p class="note">(없거나 잘 모르면 없음, 또는 잘 모르겠음 등으로 적으세요)</p>
+      <textarea id="reason" maxlength="600"></textarea>
+    </section>
+
+    <button class="submit" id="submitBtn" type="submit">제출하기</button>
+    <div class="msg" id="msg"></div>
+  </form>
+
+  <section class="card done" id="done" hidden>
+    <div class="big">🎉</div>
+    <h2 id="doneTitle">제출 완료!</h2>
+    <p id="doneSub" style="color:var(--muted);margin:0"></p>
+    <div class="box" id="doneBox"></div><br>
+    <button type="button" id="againBtn">고쳐서 다시 내기</button>
+  </section>
+</div>
+
+<script>
+const CONFIG = {
+  maxThemes: 3, maxJobs: 3,
+  // 앱스크립트 웹앱 주소 (Code.gs를 고친 뒤 '배포 관리 → 수정 → 새 버전'으로 배포하면 주소가 그대로 유지돼요)
+  apiUrl: 'https://script.google.com/macros/s/AKfycbwon-5dGNgdkcFU3eheFRiHS3me_9MyU2uzrZvBe4YezQAFnoLAWpPS76C_nnhgg_dGcA/exec'
+};
+
+/* ── 커리어넷 직업백과 테마별 직업 예시 ── */
+const THEMES = [
+  { name:'AI/로봇', ic:'🤖', jobs:[
+    ['인공지능전문가','사람처럼 배우고 판단하는 컴퓨터 프로그램을 만들어요'],
+    ['로봇공학기술자','공장, 병원, 집에서 일하는 로봇을 설계하고 만들어요'],
+    ['빅데이터전문가','엄청나게 많은 데이터 속에서 의미 있는 정보를 찾아내요'],
+    ['자율주행차개발자','운전자 없이 스스로 달리는 자동차 기술을 개발해요'],
+    ['드론조종사','드론을 날려 촬영, 배송, 방제 같은 일을 해요'],
+    ['로봇컨설턴트','어떤 로봇을 어디에 쓰면 좋을지 알려 주고 도와줘요']]},
+  { name:'IT/SW', ic:'💻', jobs:[
+    ['소프트웨어개발자','컴퓨터와 스마트폰에서 돌아가는 프로그램을 만들어요'],
+    ['웹개발자','우리가 매일 쓰는 웹사이트를 만들고 관리해요'],
+    ['모바일앱개발자','스마트폰 앱을 기획하고 프로그래밍해요'],
+    ['정보보안전문가','해킹과 바이러스로부터 정보를 지켜요'],
+    ['네트워크엔지니어','인터넷과 통신망이 끊기지 않게 설계하고 관리해요'],
+    ['가상현실전문가','VR·AR로 실제 같은 가상 세계를 만들어요']]},
+  { name:'게임', ic:'🎮', jobs:[
+    ['게임기획자','게임의 규칙, 이야기, 재미 요소를 설계해요'],
+    ['게임프로그래머','기획한 게임이 실제로 움직이도록 코드를 짜요'],
+    ['게임그래픽디자이너','게임 속 캐릭터와 배경을 그리고 만들어요'],
+    ['게임시나리오작가','게임 속 세계관과 이야기를 써요'],
+    ['게임사운드디자이너','게임에 어울리는 효과음과 배경음악을 만들어요'],
+    ['프로게이머','게임 대회에 선수로 나가 경기를 해요']]},
+  { name:'공학', ic:'⚙️', jobs:[
+    ['기계공학기술자','자동차, 비행기, 기계 장치를 설계하고 개발해요'],
+    ['전기공학기술자','전기를 만들고 보내고 쓰는 설비를 설계해요'],
+    ['반도체공학기술자','전자제품의 두뇌인 반도체를 연구하고 만들어요'],
+    ['화학공학기술자','화학 원리로 새로운 소재와 제품을 만들어요'],
+    ['건축가','사람이 살고 일할 건물을 설계해요'],
+    ['토목공학기술자','도로, 다리, 터널 같은 시설을 계획하고 지어요']]},
+  { name:'교육', ic:'📚', jobs:[
+    ['초등학교교사','초등학생에게 여러 과목을 가르치고 생활을 돌봐요'],
+    ['중등학교교사','중·고등학생에게 전공 과목을 가르쳐요'],
+    ['유치원교사','어린이가 놀이를 통해 배우고 자라도록 도와요'],
+    ['특수교사','장애가 있는 학생에게 맞춤형 교육을 해요'],
+    ['학원강사','학생들의 학습을 돕기 위해 특정 과목을 가르쳐요'],
+    ['교육프로그램개발자','재미있고 효과적인 교육 자료와 프로그램을 만들어요']]},
+  { name:'금융', ic:'💰', jobs:[
+    ['은행원','예금, 대출 같은 금융 업무로 고객을 도와요'],
+    ['회계사','기업의 돈 흐름을 기록하고 검토해요'],
+    ['세무사','세금을 올바르게 내도록 상담하고 신고를 도와요'],
+    ['펀드매니저','투자자의 돈을 모아 주식 등에 투자하고 관리해요'],
+    ['보험계리사','통계와 수학으로 보험료와 위험을 계산해요'],
+    ['투자분석가','기업과 시장을 분석해 투자 판단을 도와요']]},
+  { name:'동물', ic:'🐾', jobs:[
+    ['수의사','아픈 동물을 진찰하고 치료해요'],
+    ['동물보건사','동물병원에서 수의사를 도와 동물을 돌봐요'],
+    ['동물사육사','동물원에서 동물을 먹이고 건강을 살펴요'],
+    ['반려동물훈련사','반려동물이 사람과 잘 지내도록 훈련해요'],
+    ['아쿠아리스트','수족관의 물고기와 바다 생물을 관리해요'],
+    ['동물학연구원','동물의 생태와 행동을 연구해요']]},
+  { name:'디자인', ic:'🎨', jobs:[
+    ['시각디자이너','포스터, 로고, 광고를 보기 좋게 디자인해요'],
+    ['제품디자이너','편리하고 멋진 생활용품과 전자제품을 디자인해요'],
+    ['웹디자이너','웹사이트와 앱 화면을 보기 좋고 쓰기 쉽게 꾸며요'],
+    ['인테리어디자이너','집이나 가게의 실내 공간을 꾸며요'],
+    ['캐릭터디자이너','이모티콘, 애니메이션 속 캐릭터를 만들어요'],
+    ['일러스트레이터','책, 광고, 웹툰 등에 들어갈 그림을 그려요']]},
+  { name:'미용/패션', ic:'👗', jobs:[
+    ['패션디자이너','옷과 패션 소품을 디자인해요'],
+    ['헤어디자이너','손님에게 어울리는 머리 모양을 만들어요'],
+    ['메이크업아티스트','방송, 공연, 행사에 맞게 화장을 해 줘요'],
+    ['네일아티스트','손톱과 발톱을 아름답게 관리하고 꾸며요'],
+    ['피부관리사','건강하고 깨끗한 피부를 위해 관리해 줘요'],
+    ['패션머천다이저','어떤 옷을 만들어 팔지 기획하고 판매 전략을 세워요']]},
+  { name:'방송', ic:'📺', jobs:[
+    ['방송PD','방송 프로그램을 기획하고 제작을 총괄해요'],
+    ['아나운서','뉴스와 프로그램을 정확하고 전달력 있게 진행해요'],
+    ['방송작가','프로그램의 구성안과 대본을 써요'],
+    ['기자','사건과 정보를 취재해 기사와 뉴스로 알려요'],
+    ['1인미디어창작자','영상 콘텐츠를 직접 기획·제작해 올려요'],
+    ['촬영기사','카메라로 방송과 영상 장면을 찍어요']]},
+  { name:'법/수사', ic:'⚖️', jobs:[
+    ['판사','재판을 진행하고 법에 따라 판결을 내려요'],
+    ['검사','범죄를 수사하고 재판에서 처벌을 요청해요'],
+    ['변호사','법률 상담을 하고 재판에서 의뢰인을 대신해요'],
+    ['경찰관','범죄를 막고 시민의 안전을 지켜요'],
+    ['과학수사요원','지문, DNA 같은 증거를 과학적으로 분석해요'],
+    ['변리사','새로운 발명과 아이디어의 권리를 지켜 줘요']]},
+  { name:'사회복지', ic:'🤝', jobs:[
+    ['사회복지사','어려움을 겪는 사람들이 도움을 받을 수 있게 연결해요'],
+    ['청소년지도사','청소년의 활동과 성장을 돕는 프로그램을 운영해요'],
+    ['상담전문가','고민이 있는 사람의 이야기를 듣고 해결을 도와요'],
+    ['직업상담사','자신에게 맞는 일과 진로를 찾도록 상담해요'],
+    ['요양보호사','몸이 불편한 어르신의 생활을 돌봐요'],
+    ['국제구호활동가','재난이나 가난으로 어려운 나라의 사람들을 도와요']]},
+  { name:'스포츠', ic:'⚽', jobs:[
+    ['운동선수','경기에 나가 기록과 승리를 위해 노력해요'],
+    ['스포츠트레이너','선수의 체력과 컨디션, 부상을 관리해요'],
+    ['생활스포츠지도사','일반인에게 운동과 스포츠를 가르쳐요'],
+    ['경기심판','경기 규칙에 따라 공정하게 판정해요'],
+    ['스포츠마케터','스포츠 경기와 선수를 홍보하고 행사를 기획해요'],
+    ['스포츠해설가','경기 내용을 쉽고 재미있게 설명해요']]},
+  { name:'여행', ic:'✈️', jobs:[
+    ['여행상품개발자','새로운 여행 코스와 상품을 기획해요'],
+    ['관광통역안내원','외국인 관광객에게 우리 문화와 관광지를 소개해요'],
+    ['항공기객실승무원','비행기 안에서 승객의 안전과 편안함을 책임져요'],
+    ['호텔관리자','호텔이 잘 운영되도록 서비스와 직원을 관리해요'],
+    ['여행가이드','여행객과 함께 다니며 일정을 안내해요'],
+    ['축제기획자','지역 축제와 행사를 기획하고 운영해요']]},
+  { name:'영화/드라마', ic:'🎬', jobs:[
+    ['영화감독','영화의 장면과 연기를 지휘해 작품을 완성해요'],
+    ['배우','작품 속 인물을 연기해요'],
+    ['시나리오작가','영화와 드라마의 이야기와 대사를 써요'],
+    ['촬영감독','어떤 장면을 어떻게 찍을지 정하고 촬영해요'],
+    ['영상편집자','찍은 영상을 이어 붙여 하나의 이야기로 만들어요'],
+    ['특수효과기술자','CG와 특수효과로 실제 같은 장면을 만들어요']]},
+  { name:'우주/항공', ic:'🚀', jobs:[
+    ['항공기조종사','비행기를 조종해 승객과 화물을 실어 날라요'],
+    ['항공우주공학기술자','비행기, 로켓, 인공위성을 설계하고 개발해요'],
+    ['천문학연구원','별, 행성, 우주의 비밀을 연구해요'],
+    ['항공교통관제사','비행기가 안전하게 뜨고 내리도록 길을 안내해요'],
+    ['항공정비사','비행기가 안전하게 날 수 있도록 점검하고 고쳐요'],
+    ['위성개발연구원','통신·관측용 인공위성을 만들고 운영해요']]},
+  { name:'음식', ic:'🍳', jobs:[
+    ['요리사','맛있고 건강한 음식을 만들어요'],
+    ['제과제빵사','빵, 과자, 케이크를 만들어요'],
+    ['바리스타','커피와 음료를 만들고 손님을 맞이해요'],
+    ['영양사','건강을 생각한 식단을 짜고 급식을 관리해요'],
+    ['식품공학기술자','새로운 식품을 개발하고 안전하게 만드는 방법을 연구해요'],
+    ['푸드스타일리스트','음식을 먹음직스럽고 예쁘게 꾸며 보여 줘요']]},
+  { name:'음악', ic:'🎵', jobs:[
+    ['가수','노래로 사람들에게 감동과 즐거움을 줘요'],
+    ['작곡가','노래와 음악을 만들어요'],
+    ['연주가','악기를 연주해 공연하고 녹음해요'],
+    ['음향엔지니어','공연과 녹음에서 소리를 가장 좋게 다듬어요'],
+    ['음악치료사','음악을 활용해 마음과 몸의 회복을 도와요'],
+    ['공연기획자','콘서트와 공연을 기획하고 준비해요']]},
+  { name:'의료/바이오', ic:'🩺', jobs:[
+    ['의사','환자를 진찰하고 병을 치료해요'],
+    ['간호사','환자를 돌보고 의사의 치료를 도와요'],
+    ['약사','약을 조제하고 올바른 복용법을 알려 줘요'],
+    ['물리치료사','운동과 기구로 몸의 기능 회복을 도와요'],
+    ['임상병리사','혈액 등을 검사해 병을 찾는 데 도움을 줘요'],
+    ['생명과학연구원','생명 현상을 연구해 신약, 치료법을 개발해요']]},
+  { name:'환경/생태', ic:'🌱', jobs:[
+    ['환경공학기술자','오염된 물, 공기, 땅을 깨끗하게 하는 기술을 개발해요'],
+    ['기후변화전문가','기후 변화를 분석하고 대응 방법을 찾아요'],
+    ['신재생에너지전문가','태양광, 풍력 같은 깨끗한 에너지를 개발해요'],
+    ['생태학연구원','생물과 자연환경의 관계를 연구해요'],
+    ['산림기술자','숲을 가꾸고 보호하는 일을 해요'],
+    ['환경교육사','사람들에게 환경을 지키는 방법을 알려 줘요']]}
+];
+
+/* ── 상태 ── */
+const state = { themes: [], jobs: [] };
+
+const $ = id => document.getElementById(id);
+
+/* 테마 버튼 */
+THEMES.forEach((t, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'theme'; b.dataset.i = i;
+  b.innerHTML = '<span class="ic">' + t.ic + '</span>' + t.name;
+  b.onclick = () => toggleTheme(i, b);
+  $('themes').appendChild(b);
+});
+
+function toggleTheme(i, btn) {
+  const k = state.themes.indexOf(i);
+  if (k >= 0) {
+    state.themes.splice(k, 1);
+    btn.classList.remove('on');
+  } else {
+    if (state.themes.length >= CONFIG.maxThemes) {
+      flash('관심 분야는 최대 ' + CONFIG.maxThemes + '개까지 고를 수 있어요.', true);
+      return;
+    }
+    state.themes.push(i);
+    btn.classList.add('on');
+  }
+  renderJobs();
+}
+
+function renderJobs() {
+  const area = $('jobsArea');
+  area.innerHTML = '';
+  if (!state.themes.length) return;
+  state.themes.forEach(i => {
+    const t = THEMES[i];
+    const h = document.createElement('h3');
+    h.textContent = t.ic + ' ' + t.name + ' 분야의 직업 예시';
+    area.appendChild(h);
+    const box = document.createElement('div');
+    box.className = 'jobs';
+    t.jobs.forEach(([nm, desc]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'job' + (state.jobs.includes(nm) ? ' on' : '');
+      b.innerHTML = '<b></b><span></span>';
+      b.querySelector('b').textContent = nm;
+      b.querySelector('span').textContent = desc;
+      b.onclick = () => toggleJob(nm);
+      box.appendChild(b);
+    });
+    area.appendChild(box);
+  });
+}
+
+function toggleJob(nm) {
+  let list = $('job').value.split(',').map(s => s.trim()).filter(Boolean);
+  if (list.includes(nm)) list = list.filter(s => s !== nm);
+  else {
+    if (list.length >= CONFIG.maxJobs) {
+      $('jobMsg').textContent = '희망 직업은 최대 ' + CONFIG.maxJobs + '개까지 고를 수 있어요.';
+      return;
+    }
+    list.push(nm);
+  }
+  $('jobMsg').textContent = '';
+  $('job').value = list.join(', ');
+  syncJobs();
+}
+function syncJobs() {
+  state.jobs = $('job').value.split(',').map(s => s.trim()).filter(Boolean);
+  renderJobs();
+}
+$('job').addEventListener('input', syncJobs);
+
+/* 진로탐색 중 */
+$('exploring').addEventListener('change', e => {
+  const on = e.target.checked;
+  ['themeBox', 'jobsArea', 'pickedBox'].forEach(id => $(id).classList.toggle('disabled', on));
+});
+
+function flash(t, err) {
+  const m = $('msg');
+  m.textContent = t; m.className = 'msg' + (err ? ' err' : '');
+}
+
+/* 제출 */
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const exploring = $('exploring').checked;
+  const data = {
+    sid: $('sid').value.trim(), name: $('name').value.trim(), exploring: exploring,
+    fields: state.themes.map(i => THEMES[i].name).join(', '),
+    job: $('job').value.trim(), reason: $('reason').value.trim()
+  };
+  if (!/^\d{5}$/.test(data.sid)) return flash('학번 5자리를 입력해 주세요. (예: 10312)', true);
+  if (!data.name) return flash('이름을 입력해 주세요.', true);
+  if (!exploring && !data.job) return flash('나의 희망 직업을 써 주세요.', true);
+  if (!exploring && state.jobs.length > CONFIG.maxJobs) return flash('희망 직업은 최대 ' + CONFIG.maxJobs + '개까지 쓸 수 있어요.', true);
+  if (!data.reason) return flash('직업을 희망하는 이유를 써 주세요.', true);
+
+  const btn = $('submitBtn');
+  btn.disabled = true; btn.textContent = '보내는 중...'; flash('');
+
+  const ok = res => {
+    $('form').hidden = true; $('done').hidden = false;
+    $('doneTitle').textContent = res.updated ? '수정 완료!' : '제출 완료!';
+    $('doneSub').textContent = data.sid + ' ' + data.name;
+    $('doneBox').textContent = '나의 진로 희망: ' + res.hopeField;
+    window.scrollTo(0, 0);
+  };
+  const fail = err => {
+    btn.disabled = false; btn.textContent = '제출하기';
+    flash('제출하지 못했어요. 잠시 후 다시 눌러 주세요. (' + (err && err.message ? err.message : err) + ')', true);
+  };
+
+  fetch(CONFIG.apiUrl, { method: 'POST', body: JSON.stringify(data) })
+    .then(r => r.json())
+    .then(res => res.ok ? ok(res) : fail(res.error))
+    .catch(fail);
+});
+
+$('againBtn').onclick = () => {
+  $('done').hidden = true; $('form').hidden = false;
+  const btn = $('submitBtn'); btn.disabled = false; btn.textContent = '제출하기';
+  flash('');
+};
+</script>
+</body>
+</html>
