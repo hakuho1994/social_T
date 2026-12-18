@@ -342,9 +342,11 @@ select.field-input {
 /* 숫자 4칸 입력 */
 .digits { position: relative; display: inline-flex; gap: .5cqw; cursor: text; }
 .digits-input {
-  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
+  position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; opacity: 0;
   font-size: 16px; /* 휴대폰 확대 방지 */ border: 0; caret-color: transparent;
+  color: transparent; background: transparent; padding: 0; margin: 0;
 }
+.digit-box { pointer-events: none; }   /* 누르면 위의 입력칸이 바로 받도록 */
 .digit-box {
   width: 3.3cqw; height: 4.1cqw; display: grid; place-items: center;
   font-family: var(--body); font-weight: 900; font-size: 2.5cqw; color: var(--navy-800);
@@ -1633,17 +1635,20 @@ function 무대(장면, ...자식) {
 
 // 숫자 4칸 입력: 칸 4개처럼 보이지만 실제로는 입력칸 하나(숫자 키패드가 뜬다).
 function 네칸입력(이름) {
-  const 입력 = h('input', { class: 'digits-input', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, autocomplete: 'off', 'aria-label': 이름 });
+  const 입력 = h('input', { class: 'digits-input', type: 'tel', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, autocomplete: 'off', 'aria-label': 이름 });
   const 칸들 = [0, 1, 2, 3].map(() => h('span', { class: 'digit-box' }));
   const 틀 = h('label', { class: 'digits' }, 입력, ...칸들);
-  const 그리기 = () => {
-    입력.value = 입력.value.replace(/[^0-9]/g, '').slice(0, 4);
+  const 그리기 = e => {
+    if (e && e.isComposing) return;   // 휴대폰 자판이 글자를 만드는 중에는 건드리지 않음
+    const 숫자만 = 입력.value.replace(/[^0-9]/g, '').slice(0, 4);
+    if (입력.value !== 숫자만) 입력.value = 숫자만;
     칸들.forEach((칸, i) => {
       칸.textContent = 입력.value[i] || '';
       칸.classList.toggle('now', document.activeElement === 입력 && i === Math.min(입력.value.length, 3));
     });
   };
-  ['input', 'focus', 'blur'].forEach(e => 입력.addEventListener(e, 그리기));
+  ['input', 'focus', 'blur', 'compositionend'].forEach(e => 입력.addEventListener(e, 그리기));
+  틀.addEventListener('click', () => 입력.focus());   // 칸 어디를 눌러도 자판이 뜨게
   return { 틀, 입력, 비우기() { 입력.value = ''; 그리기(); } };
 }
 
