@@ -1867,6 +1867,20 @@ async function 남은것보내기() {
   } finally { 보내는중 = false; }
 }
 
+// 엔딩 화면에서 부른다. 지금까지의 요약을 한 번 더 보내고, 서버가 계산한 반 순위를 받는다(2026-12-18).
+// 돌려주는 값: { 반순위, 반인원 } 또는 null(주소 없음·연결 실패·아직 4R 미완료)
+async function 순위받기(학생) {
+  if (!기록주소 || !학생 || !학생.반) return null;
+  const 내용 = 요약(학생, '엔딩');
+  내용.보낸시각 = Date.now();
+  const 멈춤 = new AbortController(), 시계 = setTimeout(() => 멈춤.abort(), 20000);
+  try {
+    const 답 = await fetch(기록주소, { method: 'POST', body: JSON.stringify(내용), signal: 멈춤.signal });
+    const 결과 = await 답.json();
+    return 결과 && 결과.ok && 결과.반순위 ? { 반순위: 결과.반순위, 반인원: 결과.반인원 } : null;
+  } catch { return null; } finally { clearTimeout(시계); }
+}
+
 // 판을 저장할 때마다 부른다. 라운드의 단계가 바뀌었을 때만 보낸다(답 하나하나는 보내지 않는다).
 function 단계바뀜확인(학생, 라운드번호) {
   if (!기록주소 || !학생 || !학생.반) return;
@@ -1880,7 +1894,7 @@ function 단계바뀜확인(학생, 라운드번호) {
   보내기(내용);
 }
 
-return { 남은것보내기, 단계바뀜확인 };
+return { 남은것보내기, 순위받기, 단계바뀜확인 };
 })();
 
 __모듈['round1/save.js'] = (function () {
@@ -4566,10 +4580,16 @@ const { h, 이름표, 무대 } = __모듈['ui.js'];
 const { 엔딩기록, 플레이시간글 } = __모듈['ending/record.js'];
 const { 점수글 } = __모듈['scoring.js'];
 const { 효과음 } = __모듈['sound.js'];
+const { 순위받기 } = __모듈['play-log.js'];
+// 반 순위 글자: 1~10등만 숫자로 보이고, 11등 아래는 모두 같은 문구(2026-12-16 사용자 결정). 서버에서 못 받으면 「집계 중」.
+const 순위밖문구 = '우리 모두 11등';   // 2026-12-18 사용자 결정
+const 순위글 = r => (!r ? '집계 중' : r.반순위 <= 10 ? `${r.반순위}등` : 순위밖문구);
+
 const 쉼 = ms => new Promise(r => setTimeout(r, ms));
 
 async function 엔딩(앱, 이동, 정보) {
   const 기록 = 엔딩기록(정보.학생);
+  const 순위약속 = 기록.빠진라운드.length ? Promise.resolve(null) : 순위받기(정보.학생);   // 연출이 도는 동안 서버에서 반 순위를 받아 둔다
   const 연출 = 정보.연출 !== false;
 
   const 시간칸 = h('b', { class: 'end-val end-time' }, 연출 ? 플레이시간글(0) : 플레이시간글(기록.총초));
@@ -4648,6 +4668,8 @@ async function 엔딩(앱, 이동, 정보) {
     점수판.classList.add('counting');
     올리기(시간칸, 기록.총초, v => 플레이시간글(Math.round(v)));
     올리기(점수칸, Math.round(기록.최종점수 * 100), v => `${점수글(Math.round(v) / 100)}점`);
+    const 순위 = await 순위약속;
+    if (!끝남) 순위칸.textContent = 순위글(순위);
   })();
 
   function 올리기(칸, 목표, 글) {
@@ -4660,11 +4682,12 @@ async function 엔딩(앱, 이동, 정보) {
     requestAnimationFrame(한걸음);
   }
 
+  if (!연출) 순위약속.then(r => { if (!끝남) 순위칸.textContent = 순위글(r); });
   정보.엔딩기록 = 기록;   // 시험 표시에서 빠진 라운드를 알리려고
   return () => { 끝남 = true; };
 }
 
-return { 엔딩 };
+return { 순위밖문구, 엔딩 };
 })();
 
 __모듈['app.js'] = (function () {
