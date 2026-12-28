@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>산으로 간 텔레파시 — 교사 화면</title>
+<style>
+:root{--ink:#12305c;--blue:#1f5fbf;--soft:#e8f1fc;--line:#b9d1ef;--mute:#4d6a92}
+*{box-sizing:border-box;margin:0}
+body{background:var(--soft);color:var(--ink);font-family:"Noto Sans KR","Malgun Gothic",sans-serif;font-size:17px;line-height:1.4;word-break:keep-all}
+button,input{font:inherit;color:inherit}
+button{border:2px solid var(--line);background:#fff;border-radius:10px;min-height:44px;padding:4px 16px;font-weight:700;cursor:pointer}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #7db2f5;outline-offset:2px}
+header{position:sticky;top:0;z-index:2;background:#fff;border-bottom:2px solid var(--line);padding:12px 24px;display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center}
+h1{font-size:22px;color:var(--blue)}
+.g{display:flex;gap:6px;align-items:center}
+.g b{margin-right:4px}
+.end{margin-left:auto}
+#state{color:var(--mute);font-size:15px}
+main{padding:20px 24px 60px}
+h2{font-size:22px;margin:18px 0 10px}
+h2:first-child{margin-top:0}
+h2 small{font-size:16px;color:var(--mute);font-weight:600;margin-left:8px}
+.game{display:flex;gap:10px;align-items:stretch;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px;overflow-x:auto}
+.cell{flex:1 1 0;min-width:128px;display:flex;flex-direction:column;gap:4px}
+.cell small{color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .w,.cell .p{flex:1;min-height:92px;display:grid;place-items:center;text-align:center;border-radius:8px;overflow-wrap:anywhere}
+.cell .w{background:var(--soft);font-size:21px;font-weight:800;padding:4px}
+.cell .p{border:1px solid var(--line);padding:0;min-height:92px;background:#fff}
+.cell .none{color:#7189a9;font-weight:500;font-size:15px}
+.cell canvas{width:100%;display:block;border-radius:8px}
+.res{flex:0 0 104px;min-width:104px;display:grid;place-items:center;border-radius:8px;font-weight:800;text-align:center;font-size:18px;background:#f2f5f9;color:var(--mute)}
+.res.yes{background:#cfe3fb;color:#0f468f}.res.no{background:#ffe3cf;color:#8a3b06}
+.empty{padding:60px;text-align:center;color:var(--mute);font-size:20px}
+#gate{position:fixed;inset:0;background:var(--soft);display:grid;place-items:center;z-index:5}
+#gate form{background:#fff;border:2px solid var(--line);border-radius:16px;padding:30px;display:grid;gap:14px;width:340px}
+#gate input{height:52px;border:2px solid var(--line);border-radius:10px;padding:0 14px}
+#gate p{color:#b02a2a;min-height:1.4em}
+#zoom{position:fixed;inset:0;background:rgba(12,36,74,.75);display:grid;place-items:center;z-index:6;cursor:pointer}
+#zoom div{background:#fff;padding:14px;border-radius:14px;text-align:center;font-size:20px;font-weight:700}
+#zoom canvas{display:block;width:min(86vw,116vh);margin-bottom:8px}
+h2 .pen{min-height:36px;font-size:15px;margin-left:10px;vertical-align:middle}
+#board{min-height:calc(100vh - 70px);padding:1vh 3vw 2vh;display:flex;flex-direction:column;align-items:center;gap:1.2vh}
+#clock{font-size:clamp(70px,min(17vw,30vh),380px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+#clock.low{color:#c62f2f}
+#over{font-size:clamp(20px,2.4vw,38px);font-weight:700;min-height:1.4em}
+#ctl{display:flex;gap:12px}
+#ctl button{min-height:56px;font-size:22px;padding:4px 30px}
+#teams{display:grid;grid-template-columns:repeat(5,1fr);gap:1.4vw;width:100%;margin-top:auto}
+.team{background:#fff;border:3px solid var(--line);border-radius:18px;padding:1vh .6vw;text-align:center}
+.team p{font-size:clamp(20px,2.4vw,40px);font-weight:700}
+.team strong{display:block;font-size:clamp(44px,min(9vw,14vh),190px);line-height:1.1;color:var(--blue);font-variant-numeric:tabular-nums}
+.team.top{background:var(--blue);border-color:var(--blue);color:#fff}.team.top strong{color:#fff}
+.team small{display:block;font-size:17px;min-height:1.5em}
+.team div{display:flex;gap:8px;justify-content:center;margin-top:6px}
+.team button{padding:4px 12px;white-space:nowrap;color:var(--ink)}
+.boardon #groups,.boardon #hide,.boardon main{display:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>산으로 간 텔레파시 — 교사 화면</h1>
+  <div class="g" id="classes"><b>반</b></div>
+  <div class="g" id="groups"><b>모둠</b></div>
+  <div class="g end"><span id="state"></span><button id="view">점수판</button><button id="hide">이름 숨기기</button></div>
+</header>
+<main id="main"></main>
+<section id="board" hidden><div id="clock">30:00</div><p id="over"></p><div id="ctl"><button class="on" id="go">시작</button><button id="stop">끝내기</button></div><div id="teams"></div></section>
+<div id="gate" hidden><form><h1>교사 화면</h1><input type="password" id="pw" placeholder="비밀번호" aria-label="비밀번호" autocomplete="off"><button class="on">열기</button><p id="msg"></p></form></div>
+<div id="zoom" hidden></div>
+<script>
+"use strict";
+const API="https://script.google.com/macros/s/AKfycbyqYOS4PD_JMxtIoZ_RAfu7uQEzwwOBoH3kF-x0x-rlCb4VOLjY9hoO3QhtaPtlr8OEkg/exec";   // telepathy.html과 같은 주소. 비어 있으면 예시 자료를 보여 줍니다.
+const INKS=["#1b1b1b","#e03131","#f5b800","#2b9a3e","#1c6fe0","#8a5a2b"],W=1200,H=800,EVERY=6000,MIN=30;
+const $=id=>document.getElementById(id);
+let game={시작:0,끝:0,경고:[0,0,0,0,0],통함:[0,0,0,0,0]},skew=0,board=false;
+let pw="",cls=0,grp=0,hide=false,games=[],pics={},drawn="",run=0,timer=0;
+function el(t,c,...k){const e=document.createElement(t);if(c)e.className=c;e.append(...k);return e}
+
+function paint(cv,text,w){
+  cv.width=w;cv.height=w*H/W;const c=cv.getContext("2d");c.scale(w/W,w/W);c.fillStyle="#fff";c.fillRect(0,0,W,H);c.lineCap=c.lineJoin="round";
+  let a;try{a=JSON.parse(text)}catch(e){return}
+  for(const s of a){let x=s[2]*2,y=s[3]*2;c.strokeStyle=c.fillStyle=s[0]<0?"#fff":INKS[s[0]];c.lineWidth=s[1];c.beginPath();
+    if(s.length<=4){c.arc(x,y,s[1]/2,0,7);c.fill();continue}
+    c.moveTo(x,y);for(let i=4;i<s.length;i+=2){x+=s[i]*2;y+=s[i+1]*2;c.lineTo(x,y)}c.stroke()}}
+
+function draw(){
+  const key=JSON.stringify([cls,grp,hide,games,game.경고]);if(key===drawn)return;drawn=key;
+  const names={};games.forEach(g=>names[g.모둠+"-"+g.자리]=g.번호+"번 "+g.이름);   // 같은 자리는 나중 판의 이름이 남음
+  const who=(m,s)=>s+"번 자리"+(!hide&&names[m+"-"+s]?" · "+names[m+"-"+s]:"");
+  const box=$("main"),y=scrollY;box.replaceChildren();
+  for(let m=1;m<=5;m++){
+    if(grp&&grp!==m)continue;
+    const list=games.filter(g=>g.모둠===m);if(!list.length)continue;
+    const done=list.filter(g=>g.결과),yes=done.filter(g=>g.결과==="통함").length;
+    box.append(el("h2","",m+"모둠",el("small","",`끝난 디벗 ${done.length}/${list.length} · 통함 ${yes}${warnText(m-1)?" · "+warnText(m-1):""}`),...penalty(m,"pen")));
+    const round={};list.forEach(g=>{g.판=round[g.자리]=(round[g.자리]||0)+1});
+    list.sort((a,b)=>a.판-b.판||a.자리-b.자리);
+    for(const g of list){
+      const row=el("div","game"),turns=g.인원===6?6:4;
+      const first=el("div","cell",el("small","",(g.판>1?g.판+"번째 판 · ":"")+"처음 제시어 · "+who(m,g.자리)),el("div","w",g.제시어));row.append(first);
+      for(let k=1;k<=turns;k++){
+        const i=Math.ceil(k/2)-1,s=(g.자리-1+k-(g.인원===6?1:0))%g.인원+1,label=who(m,s),cell=el("div","cell",el("small","",label));
+        cell.firstChild.title=label;
+        if(k%2){const t=g.그림[i]&&pics[g.아이디+i];
+          if(t){const cv=el("canvas"),b=el("button","p",cv);b.setAttribute("aria-label",label+" 그림 크게 보기");paint(cv,t,360);
+            b.onclick=()=>{const z=el("canvas");paint(z,t,1500);$("zoom").replaceChildren(el("div","",z,label));$("zoom").hidden=false};cell.append(b)}
+          else cell.append(el("div","p none","그리는 중"))}
+        else cell.append(g.낱말[i]?el("div","w",g.낱말[i]):el("div","w none","낱말 기다리는 중"));
+        row.append(cell)}
+      row.append(el("div","res"+(g.결과==="통함"?" yes":g.결과?" no":""),g.결과||"진행 중"));
+      box.append(row)}}
+  if(!box.children.length)box.append(el("p","empty",cls?"오늘 올라온 기록이 없습니다.":"반을 고릅니다."));
+  scrollTo(0,y)}
+
+/* ───────── 점수판 ───────── */
+async function call(o){
+  if(!API){   // 예시: 이 화면 안에서만 움직임
+    if(o.동작==="시작")game={...game,시작:Date.now(),끝:Date.now()+o.분*60000,경고:[0,0,0,0,0]};
+    if(o.동작==="끝내기")game={...game,끝:Math.min(game.끝,Date.now())};
+    if(o.동작==="경고"){const a=[...game.경고];a[o.모둠-1]=Math.max(0,a[o.모둠-1]+o.값);game={...game,경고:a}}
+    return{ok:true,경기:{...game,지금:Date.now()}}}
+  return(await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({비밀번호:pw,반:cls,...o})})).json()}
+const setGame=g=>{skew=g.지금-Date.now();game=g;teams()};
+async function act(o){
+  if(!cls){$("over").textContent="반을 먼저 고릅니다.";return}
+  const c=cls;
+  try{const a=await call({할일:"경기",...o});if(!a.ok)throw 0;if(c===cls){run++;setGame(a.경기);draw();clearTimeout(timer);timer=setTimeout(load,EVERY)}}
+  catch(e){alert("연결이 되지 않았습니다. 다시 눌러 주세요.")}}
+function penalty(m,c){
+  const minus=el("button",c,"경고");minus.setAttribute("aria-label",m+"모둠 경고");minus.onclick=()=>act({동작:"경고",모둠:m,값:1});
+  if(!game.경고[m-1])return[minus];
+  const back=el("button",c,"취소");back.onclick=()=>act({동작:"경고",모둠:m,값:-1});back.setAttribute("aria-label",m+"모둠 경고 취소");return[minus,back]}
+const cut=i=>Math.floor(game.경고[i]/2);   // 경고 두 번마다 1점 감점
+const warnText=i=>game.경고[i]?"경고 "+game.경고[i]+"번"+(cut(i)?" · 감점 "+cut(i):""):"";
+function teams(){
+  const score=game.통함.map((v,i)=>v-cut(i)),now=Date.now()+skew,over=game.시작&&now>=game.끝,max=Math.max(...score);
+  $("teams").replaceChildren(...score.map((v,i)=>{const t=el("div","team"+(over&&v===max&&max>0?" top":""),el("p","",(i+1)+"모둠"),el("strong","",""+v),el("small","",warnText(i)),el("div","",...penalty(i+1,"")));return t}));
+  $("stop").hidden=!game.시작||over;$("go").textContent=game.시작?"다시 시작":"시작";$("go").hidden=!!game.시작&&!over;tick()}
+let ended=null;
+function tick(){
+  const left=game.시작?Math.max(0,game.끝-Date.now()-skew):MIN*60000,s=Math.ceil(left/1000),over=!!game.시작&&left<=0;
+  $("clock").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+  $("clock").classList.toggle("low",!!game.시작&&left<=60000);
+  $("over").textContent=over?"시간이 끝났습니다.":cls?"":"반을 고릅니다.";
+  if(over!==ended){ended=over;teams()}}
+setInterval(tick,250);
+$("go").onclick=()=>{if(!game.시작||confirm("다시 시작하면 점수가 0점부터 시작합니다. 시작할까요?"))act({동작:"시작",분:MIN})};
+$("stop").onclick=()=>{if(confirm("경기를 지금 끝낼까요?"))act({동작:"끝내기"})};
+$("view").onclick=()=>{board=!board;$("board").hidden=!board;document.body.classList.toggle("boardon",board);$("view").textContent=board?"그림 보기":"점수판";$("view").classList.toggle("on",board);load()};
+
+async function load(){
+  clearTimeout(timer);if(!API||!pw||!cls)return;
+  const my=++run;
+  try{
+    const a=await(await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({할일:"교사보기",비밀번호:pw,반:cls,점수만:board,있는그림:board?[]:Object.keys(pics)})})).json();
+    if(my!==run)return;
+    if(a.비밀번호틀림){pw="";$("msg").textContent="비밀번호가 맞지 않습니다.";$("gate").hidden=false;return}
+    if(!a.ok)throw 0;
+    setGame(a.경기);
+    if(!a.판){$("state").textContent="";timer=setTimeout(load,EVERY);return}
+    a.판.forEach(g=>g.그림=g.그림.map((v,k)=>{if(typeof v==="string"){pics[g.아이디+k]=v;return 1}return v}));
+    games=a.판;$("state").textContent=new Date().toLocaleTimeString("ko-KR")+" 새로 고침";draw();
+  }catch(e){if(my===run)$("state").textContent="연결이 끊겨 다시 시도합니다."}
+  if(my===run)timer=setTimeout(load,EVERY)}
+
+function buttons(id,list,now,pick){const bs=list.map(([v,t])=>{const b=el("button",v===now?"on":"",t);b.onclick=()=>{bs.forEach(x=>x.classList.toggle("on",x===b));pick(v)};return b});$(id).append(...bs)}
+buttons("classes",[1,2,3,4,5,6,7].map(i=>[i,i+"반"]),API?0:6,v=>{cls=v;if(API){games=[];pics={};game={시작:0,끝:0,경고:[0,0,0,0,0],통함:[0,0,0,0,0]};teams();draw();load()}});
+buttons("groups",[[0,"전체"],...[1,2,3,4,5].map(i=>[i,""+i])],0,v=>{grp=v;draw()});
+$("hide").onclick=()=>{hide=!hide;$("hide").textContent=hide?"이름 보이기":"이름 숨기기";$("hide").classList.toggle("on",hide);draw()};
+$("zoom").onclick=()=>$("zoom").hidden=true;
+addEventListener("keydown",e=>{if(e.key==="Escape")$("zoom").hidden=true});
+document.querySelector("#gate form").onsubmit=e=>{e.preventDefault();pw=$("pw").value;$("pw").value="";$("msg").textContent="";$("gate").hidden=true;draw();load()};
+
+if(API)$("gate").hidden=false;
+else{   // 예시 자료
+  game.통함=[1,0,3,2,4];
+  cls=6;$("state").textContent="예시 자료입니다. 아직 시트에 연결하지 않았습니다.";
+  const fish="[[4,8,150,200,60,-70,90,-20,90,40,50,50,-50,50,-90,40,-90,-20,-60,-70],[4,8,440,200,70,-60,0,120,-70,-60],[0,22,210,180]]",
+    neck="[[2,22,300,330,0,-230,60,-20,20,30,-50,10],[5,8,300,230,120,20,60,90],[5,8,320,330,0,50],[5,8,460,330,0,50],[2,22,300,330,170,0]]";
+  const add=(m,s,n,w,p,l,r)=>{const id="s"+m+s;p.forEach((t,k)=>pics[id+k]=t);games.push({아이디:id,모둠:m,자리:s,번호:(m-1)*5+s,이름:"학생"+"가나다라마바"[s-1],인원:n,제시어:w,낱말:[...l,"","",""].slice(0,3),그림:[0,1,2].map(k=>p[k]?1:null),결과:r})};
+  add(1,1,5,"붕어빵",[fish,fish],["물고기","상어"],"산으로 감");add(1,2,5,"기린",[neck,neck],["기린","기린"],"통함");add(1,3,5,"사막",[neck],["낙타"],"");
+  add(2,1,6,"돌고래",[fish,fish,fish],["고래","물고기","붕어빵"],"산으로 감");add(2,2,6,"낙타",[neck,neck],["기린"],"");
+}
+teams();draw();
+</script>
+</body>
+</html>
