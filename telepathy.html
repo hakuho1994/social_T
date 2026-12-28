@@ -67,6 +67,8 @@ canvas.pad{touch-action:none;cursor:crosshair}
 .tools .ink:active{background:#fff}
 .flag{font-size:20px;font-weight:700;color:var(--blue);margin-left:16px}
 .eyes{flex:none;text-align:center;font-size:20px;font-weight:700;color:var(--blue);line-height:1.2;margin-top:-4px}
+.tell{min-height:1.45em;color:var(--warn);font-weight:700;margin:-6px 0}
+button.main.wait{background:#7fa6da;border-color:#7fa6da}
 /* 가림 */
 .cover{background:var(--blue);color:#fff}
 .cover .lead{font-size:clamp(30px,5.4vh,44px)}
@@ -184,13 +186,13 @@ const numRow=(label,list,key,unit,after)=>{
   const bs=list.map(i=>h("button",{class:S[key]===i?"on":"","aria-label":label+" "+i,onclick:()=>{S[key]=i;save();bs.forEach((b,j)=>b.classList.toggle("on",list[j]===i));after()}},i+unit));
   return h("div",{class:"row"},h("b",{},label),bs)};
 function start(){
-  const okay=()=>S.cls&&S.grp&&+S.num>=1&&+S.num<=40&&S.name.trim();
-  const next=h("button",{class:"main",onclick:()=>{S.name=S.name.trim();go("seat")}},"다음"),check=()=>{next.disabled=!okay()};
+  const why=()=>!S.cls?"반을 고릅니다.":!S.num?"번호를 넣습니다.":!(+S.num>=1&&+S.num<=40)?"번호는 1번부터 40번까지 넣습니다.":!S.name.trim()?"이름을 넣습니다.":!S.grp?"모둠을 고릅니다.":"";
+  const tell=h("p",{class:"tell",role:"alert"}),next=h("button",{class:"main",onclick:()=>{const t=why();if(t){tell.textContent=t;return}S.name=S.name.trim();go("seat")}},"다음");
+  const check=()=>{next.classList.toggle("wait",!!why());tell.textContent=S.num&&!(+S.num>=1&&+S.num<=40)?"번호는 1번부터 40번까지 넣습니다.":""};
   const box=(key,o)=>h("input",{type:"text",value:S[key],autocomplete:"off",spellcheck:false,...o,
     oninput:e=>{if(key==="num")e.target.value=e.target.value.replace(/\D/g,"");S[key]=e.target.value;save();check()},
     onfocus:e=>{const t=e.target;setTimeout(()=>t.isConnected&&t.scrollIntoView({block:"center"}),350)},
     onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)e.target.blur()}});
-  check();
   show(h("div",{class:"screen center home"},h("div",{class:"cols"},
     h("div",{class:"intro"},h("h1",{},"산으로 간 텔레파시"),h("p",{class:"sub"},"그림과 낱말로 이어 가는 엉뚱한 전달 게임"),
       h("div",{class:"rules"},h("b",{},"게임 규칙"),h("ol",{},RULES.map((t,i)=>h("li",{},(i+1)+". "+t))),h("p",{class:"warn"},"시끄럽고 말이 많은 모둠은 선생님이 경고합니다. ",h("b",{},"경고를 두 번 받으면 1점 감점합니다.")))),
@@ -199,7 +201,7 @@ function start(){
       numRow("반",[1,2,3,4,5,6,7],"cls","",check),
       h("div",{class:"row who"},h("b",{},"번호"),box("num",{inputMode:"numeric",maxLength:2,"aria-label":"번호",class:"num"}),h("b",{},"이름"),box("name",{maxLength:10,"aria-label":"이름"})),
       numRow("모둠",[1,2,3,4,5],"grp","",check),
-      next))))}
+      tell,next))));check()}
 
 /* ①-2 자리 */
 function seat(){
