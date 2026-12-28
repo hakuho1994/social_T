@@ -96,7 +96,7 @@ function draw(){
     if(grp&&grp!==m)continue;
     const list=games.filter(g=>g.모둠===m);if(!list.length)continue;
     const done=list.filter(g=>g.결과),yes=done.filter(g=>g.결과==="통함").length;
-    box.append(el("h2","",m+"모둠",el("small","",`끝난 디벗 ${done.length}/${list.length} · 통함 ${yes}${warnText(m-1)?" · "+warnText(m-1):""}`),...penalty(m,"pen")));
+    box.append(el("h2","",m+"모둠",el("small","",`끝난 문제 ${done.length}/${list.length} · 통함 ${yes}${warnText(m-1)?" · "+warnText(m-1):""}`),...penalty(m,"pen")));
     const round={};list.forEach(g=>{g.판=round[g.자리]=(round[g.자리]||0)+1});
     list.sort((a,b)=>a.판-b.판||a.자리-b.자리);
     for(const g of list){

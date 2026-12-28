@@ -73,11 +73,6 @@ button.main.wait{background:#7fa6da;border-color:#7fa6da}
 .cover{background:var(--blue);color:#fff}
 .cover .lead{font-size:clamp(30px,5.4vh,44px)}
 .cover p{font-size:24px}
-.hold{position:relative;overflow:hidden;width:min(440px,80vw);height:min(150px,26vh);font-size:32px;border:0;color:var(--blue);touch-action:none}
-.hold:active{background:#fff}
-.hold i{position:absolute;inset:0;background:#a9cbf7;transform:scaleX(0);transform-origin:left}
-.hold.down i{transform:scaleX(1);transition:transform 1s linear}
-.hold span{position:relative}
 /* 낱말 쓰기 */
 .ask{flex:0 0 36%;display:flex;flex-direction:column;gap:14px}
 .ask input{width:100%;height:68px;border:3px solid var(--blue);border-radius:14px;background:#fff;padding:0 16px;font-size:28px;font-weight:700;user-select:text;-webkit-user-select:text}
@@ -121,48 +116,58 @@ const WORDS={
 for(const k in WORDS)WORDS[k]=WORDS[k].split(" ").map(w=>w.replace(/_/g," "));
 
 const COUNTRIES=["영국","러시아","일본","중국","프랑스","이탈리아"];   // 그리기 화면에 국기 안내가 나옴
-const KEY="telepathy-v2",OUT="telepathy-out",DRAW_MS=60000,HOLD_MS=1000,W=1200,H=800;
+const TAB=new URLSearchParams(location.search).get("t")||"";   // 시험용: ?t=1, ?t=2 … 로 열면 한 기기에서 여러 명 역할을 할 수 있음
+const KEY="telepathy-v3"+TAB,OUT="telepathy-out3"+TAB,DRAW_MS=60000,W=1200,H=800;
 const INKS=["#1b1b1b","#e03131","#f5b800","#2b9a3e","#1c6fe0","#8a5a2b"],SIZES=[8,22],ERASER=60;
-const fresh=o=>({phase:"start",cls:0,num:"",name:"",grp:0,gid:"",n:0,seat:0,social:false,used:[],cands:[],word:"",entries:[],strokes:[],draft:"",deadline:0,timeup:false,at:0,...o});
+/* r: 몇 번째 판, k: 지금 할 차례(0 제시어 고르기, 홀수 그림, 짝수 낱말), got: 앞사람에게 받은 낱말이나 그림 */
+const PLAY={room:"",r:1,k:0,cands:[],word:"",got:"",chain:[],strokes:[],draft:"",deadline:0,timeup:false,at:0,seen:0};
+const fresh=o=>({phase:"start",cls:0,num:"",name:"",grp:0,tok:"",n:0,seat:0,social:false,...PLAY,...o});
 let S=fresh();
 try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.phase)S=fresh(o);
   // 한 시간 넘게 멈춘 판(지난 수업에서 못 끝낸 판)은 버리고 첫 화면부터. 반·번호·이름은 남김
-  if(S.phase!=="start"&&Date.now()-(S.t||0)>3600000)Object.assign(S,{phase:"start",word:"",cands:[],entries:[],strokes:[],draft:"",deadline:0,timeup:false,at:0})}catch(e){}
+  if(S.phase!=="start"&&Date.now()-(S.t||0)>3600000)Object.assign(S,PLAY,{phase:"start"})}catch(e){}
 const save=()=>{S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
-/* 5명: 첫 사람은 고르기만 함(그림·낱말 4번). 6명: 첫 사람이 바로 그림(6번). 항상 낱말로 끝남. */
-const total=()=>S.n===6?6:4;
-const nextIsDraw=()=>S.entries.length%2===0;
-/* 자리 번호는 오른쪽으로 1, 2, 3… 이번 차례를 할 사람의 자리 번호 */
-const turnSeat=()=>(S.seat-1+S.entries.length+(S.n===6?0:1))%S.n+1;
-const lastWord=()=>S.entries.length?S.entries[S.entries.length-1].w:S.word;
+/* 5명: 고르기 → 4차례. 6명: 고른 사람이 바로 그림 → 6차례. 항상 낱말로 끝남.
+   자리 번호는 오른쪽으로 1, 2, 3… 주인 = 그 제시어를 고른 사람의 자리 */
+const total=()=>S.n===6?6:4,shift=k=>S.n===6?k-1:k,mod=x=>(x%S.n+S.n)%S.n;
+const ownerAt=k=>k===0?S.seat:mod(S.seat-1-shift(k))+1;        // k번째 차례에 내가 맡는 제시어의 주인
+const holder=(o,k)=>k===0?o:mod(o-1+shift(k))+1;               // 그 제시어의 k번째 차례를 하는 사람
 
-/* ───────── 보내기: 못 보낸 것은 기기에 모아 두었다가 차례로 다시 보냄 ───────── */
-let out=[],sending=false;
-try{out=JSON.parse(localStorage.getItem(OUT))||[]}catch(e){}
+/* ───────── 서버와 주고받기 ───────── */
+async function call(o,ms=20000){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  try{return await(await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({반:S.cls,모둠:S.grp,자리:S.seat,표:S.tok,...o}),signal:c.signal})).json()}
+  finally{clearTimeout(t)}}
+/* 보낼 것은 기기에 적어 두고 될 때까지 다시 보냄. fast: 옆 사람에게, slow: 시트 기록 */
+let out={fast:[],slow:[]};const busy={};
+try{out=JSON.parse(localStorage.getItem(OUT))||out}catch(e){}
 const saveOut=()=>{try{localStorage.setItem(OUT,JSON.stringify(out))}catch(e){}};
+async function flush(q){
+  if(busy[q]||!out[q].length)return;busy[q]=true;let wait=200;
+  try{const a=await call({...out[q][0],보낸때:Date.now()},30000);
+    if(a.ok||!a.다시){out[q].shift();saveOut()}else wait=2000+Math.random()*4000}
+  catch(e){wait=q==="fast"?1000+Math.random()*1000:4000+Math.random()*4000}
+  busy[q]=false;if(out[q].length)setTimeout(flush,wait,q)}
+addEventListener("online",()=>{flush("fast");flush("slow")});
 function pack(strokes){           // 획마다 [색, 굵기, x, y, 옮긴 거리…], 시트 한 칸(5만 자)에 들어가게 줄임
   for(let step=1;;step*=2){
     const t=JSON.stringify(strokes.map(s=>{const o=[INKS.indexOf(s.c),s.w];let a=0,b=0;
       for(let i=0;i<s.p.length;i+=2){if(i&&i<s.p.length-2&&(i/2)%step)continue;const x=Math.round(s.p[i]/2),y=Math.round(s.p[i+1]/2);o.push(x-a,y-b);a=x;b=y}
       return o}));
     if(t.length<45000)return t;
-    if(step>64){strokes=strokes.slice(0,Math.floor(strokes.length*.8))}}}
-function send(){
-  if(!API)return;
-  const k=S.entries.length,x=S.entries[k-1];
-  out.push({할일:"올리기",아이디:S.gid,반:S.cls,번호:+S.num,이름:S.name,모둠:S.grp,인원:S.n,자리:S.seat,제시어:S.word,차례:k,내용:x.s?pack(x.s):x.w,끝난때:Date.now()});
-  saveOut();setTimeout(flush,Math.random()*2500)}   // 모둠이 동시에 넘기므로 조금씩 엇갈려 보냄
-async function flush(){
-  if(sending||!API||!out.length)return;sending=true;
-  let wait=0;
-  try{
-    const c=new AbortController(),t=setTimeout(()=>c.abort(),40000);
-    const a=await(await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...out[0],보낸때:Date.now()}),signal:c.signal})).json();clearTimeout(t);
-    if(a.ok||!a.다시){out.shift();saveOut()}else wait=2000+Math.random()*3000;
-  }catch(e){wait=5000+Math.random()*4000}
-  sending=false;if(out.length)setTimeout(flush,wait)}
-addEventListener("online",flush);
+    if(step>64)strokes=strokes.slice(0,Math.floor(strokes.length*.8))}}
+function unpack(t){try{return JSON.parse(t).map(s=>{let x=0,y=0;const p=[];for(let i=2;i<s.length;i+=2){x+=s[i];y+=s[i+1];p.push(x*2,y*2)}return{c:s[0]<0?"#ffffff":INKS[s[0]],w:s[1],p}})}catch(e){return[]}}
+
+/* 지금 차례를 마치고 넘김 → 다음 차례를 기다림 */
+function pass(text,timeup){
+  const k=S.k,o={반:S.cls,모둠:S.grp,자리:S.seat,방:S.room,판:S.r,주인:ownerAt(k),차례:k,내용:text};
+  out.fast.push({할일:"넘기기",...o});
+  out.slow.push({할일:"올리기",...o,인원:S.n,끝난때:Date.now(),...(k===0?{번호:+S.num,이름:S.name}:{})});
+  saveOut();flush("fast");setTimeout(flush,Math.random()*4000,"slow");
+  S.k=k+1;S.strokes=[];S.draft="";S.deadline=0;
+  if(k===0&&S.n===6)return beginDraw(S.word);     // 6명: 고른 사람이 바로 그림
+  go("wait",{got:"",timeup:!!timeup})}
 
 const app=document.getElementById("app");
 let cleanup=[];
@@ -175,13 +180,12 @@ function h(tag,props,...kids){
   e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
 function show(...kids){cleanup.forEach(f=>f());cleanup=[];app.replaceChildren(...kids)}
 function go(phase,o){Object.assign(S,o,{phase});save();render()}
-function render(){({start,seat,pick,draw,cover,write,ready,reveal}[S.phase]||start)()}
+function render(){({start,seat,lobby,pick,wait,draw,write,reveal}[S.phase]||start)()}
 
-/* 다음 문제: 반·번호·이름·모둠·자리는 그대로 두고 새 제시어 카드로 바로 감 */
-const newGame=()=>go("pick",{cands:deal(),gid:Date.now().toString(36)+Math.random().toString(36).slice(2,8),word:"",entries:[],strokes:[],draft:"",deadline:0,timeup:false,at:0,seen:0});
+const nextRound=()=>{Object.assign(S,PLAY,{room:S.room,r:S.r+1});go("pick",{cands:deal()})};
 
 /* ① 시작: 규칙과 학생 정보 */
-const RULES=["말, 몸짓, 입 모양으로 알려 주지 않습니다.","30분 동안 텔레파시가 가장 많이 통한 모둠이 이깁니다.","그림에 글자와 숫자를 쓰지 않습니다.","모두 끝나면 다 함께 오른쪽으로 넘깁니다.","다른 모둠이 규칙을 지키는지 서로 살핍니다."];
+const RULES=["말, 몸짓, 입 모양으로 알려 주지 않습니다.","30분 동안 텔레파시가 가장 많이 통한 모둠이 이깁니다.","그림에 글자와 숫자를 쓰지 않습니다.","다 하면 [넘기기]를 눌러 오른쪽 사람에게 보냅니다.","다른 모둠이 규칙을 지키는지 서로 살핍니다."];
 const numRow=(label,list,key,unit,after)=>{
   const bs=list.map(i=>h("button",{class:S[key]===i?"on":"","aria-label":label+" "+i,onclick:()=>{S[key]=i;save();bs.forEach((b,j)=>b.classList.toggle("on",list[j]===i));after()}},i+unit));
   return h("div",{class:"row"},h("b",{},label),bs)};
@@ -204,8 +208,17 @@ function start(){
       tell,next))));check()}
 
 /* ①-2 자리 */
-function seat(){
+function seat(msg){
   const set=o=>{Object.assign(S,o);if(S.seat>S.n)S.seat=0;save();seat()};
+  const tell=h("p",{class:"tell",role:"alert"},typeof msg==="string"?msg:"");
+  const join=async e=>{
+    const b=e.currentTarget;b.disabled=true;S.tok=S.tok||Math.random().toString(36).slice(2,12);
+    try{const a=await call({할일:"들어가기",인원:S.n,번호:+S.num});
+      if(!a.ok)return seat(a.이유==="자리"?"이미 고른 자리입니다.":a.이유==="인원"?"다른 모둠원은 "+a.인원+"명을 골랐습니다.":a.오류);
+      Object.assign(S,PLAY,{room:a.방});
+      if(a.이어서){S.r=a.이어서.판;S.k=a.이어서.차례+1;S.resume=true}else S.resume=false;
+      go("lobby")}
+    catch(x){tell.textContent="연결이 되지 않았습니다. 다시 누릅니다.";b.disabled=false}};
   show(h("div",{class:"screen center home"},
     h("button",{class:"small corner",onclick:()=>go("start")},"이전"),
     h("p",{class:"lead"},"모둠 인원과 자리 번호를 고릅니다."),
@@ -213,24 +226,57 @@ function seat(){
     h("div",{class:"row big-row"},h("b",{},"자리 번호"),[1,2,3,4,5,6].slice(0,S.n||6).map(i=>h("button",{class:S.seat===i?"on":"",onclick:()=>set({seat:i})},""+i))),
     h("p",{},"오른쪽으로 돌아가며 1번부터 정합니다. 자리 번호는 서로 달라야 합니다."),
     h("button",{class:S.social?"on":"","aria-pressed":S.social,onclick:()=>set({social:!S.social})},(S.social?"✓ ":"")+"사회 용어 포함"),
-    h("button",{class:"main",disabled:!(S.n&&S.seat),onclick:()=>newGame()},"시작")))}
+    tell,h("button",{class:"main",disabled:!(S.n&&S.seat),onclick:join},"시작")))}
 
+/* 되풀이해서 물어보기. fn이 true를 주면 멈춤. 화면이 바뀌면 저절로 멈춤 */
+function poll(fn,every,note){
+  let on=true,t;cleanup.push(()=>{on=false;clearTimeout(t)});
+  const run=async()=>{try{const done=await fn(()=>on);if(!on)return;note.textContent="";if(done)return}catch(e){if(!on)return;note.textContent="연결을 다시 시도하고 있습니다."}
+    t=setTimeout(run,every+Math.random()*800)};
+  run()}
+const waiting=(lead,...more)=>h("div",{class:"screen center cover"},...more,h("p",{class:"lead"},lead));
+
+/* ①-3 모둠원 기다리기 */
+function lobby(){
+  const box=waiting("모둠원을 기다리고 있습니다.",h("button",{class:"small corner",onclick:()=>{call({할일:"나가기"}).catch(()=>{});go("seat")}},"이전")),lead=box.querySelector(".lead"),note=h("p");
+  box.append(note);show(box);
+  poll(async on=>{const a=await call({할일:"방"});if(!on()||!a.ok)return;
+    if(a.없음){go("seat");return true}
+    lead.textContent=`모둠원을 기다리고 있습니다. (${a.명}/${S.n}명)`;
+    if(a.명<S.n)return;
+    S.room=a.방;
+    if(S.resume&&S.k>0)go("wait",{resume:false});else go("pick",{cands:deal()});
+    return true},2000,note)}
+
+/* 제시어 카드: 자리마다 낱말 묶음이 다르고, 같은 판에서는 모둠마다 다른 낱말이 나옴 */
 function deal(){
-  const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-  const cats=shuffle(["포켓몬","음식","동물","학교생활"]).slice(0,S.social?2:3);
+  const seed=t=>{let x=2166136261;for(const c of t)x=Math.imul(x^c.charCodeAt(0),16777619);return()=>{x=Math.imul(x^x>>>15,2246822507)+0x9e3779b9|0;return((x^x>>>13)>>>0)/4294967296}};
+  const mix=(a,f)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(f()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  const day=new Date().toLocaleDateString("sv-SE")+"/"+S.cls+"/"+S.seat;
+  let cats=mix(["포켓몬","음식","동물","학교생활"],Math.random).slice(0,S.social?2:3);
   if(S.social)cats.push("사회");
-  return shuffle(cats.map(c=>{
-    const mine=WORDS[c].filter((_,i)=>i%6===S.seat-1);
-    let left=mine.filter(w=>!S.used.includes(w));
-    if(!left.length){S.used=S.used.filter(w=>!mine.includes(w));left=mine}
-    const w=left[Math.floor(Math.random()*left.length)];S.used.push(w);return w}))}
+  return mix(cats.map(c=>{const mine=mix(WORDS[c].filter((_,i)=>i%6===S.seat-1),seed(day+c));return mine[(S.r+S.grp)%mine.length]}),Math.random)}
 
 /* ② 제시어 */
 function pick(){
   let sel=S.word;
-  const btn=h("button",{class:"main",disabled:!sel,onclick:()=>{S.word=sel;S.n===6?beginDraw():go("cover",{timeup:false})}},S.n===6?"그리기 시작":"넘기기");
+  const btn=h("button",{class:"main",disabled:!sel,onclick:()=>pass(sel)},S.n===6?"그리기 시작":"넘기기");
   const cards=S.cands.map(w=>h("button",{class:w===sel?"on":"",onclick:e=>{sel=S.word=w;save();cards.forEach(c=>c.classList.toggle("on",c===e.currentTarget));btn.disabled=false}},w));
-  show(h("div",{class:"screen center"},h("button",{class:"small corner",onclick:()=>go("seat",{word:""})},"이전"),h("p",{class:"lead"},"나만 보고 하나를 고릅니다."),h("div",{class:"cards"},cards),btn))}
+  show(h("div",{class:"screen center"},h("p",{class:"lead"},"나만 보고 하나를 고릅니다."),h("div",{class:"cards"},cards),btn))}
+
+/* ④ 앞사람 기다리기 */
+function wait(){
+  const last=S.k>total(),o=last?S.seat:ownerAt(S.k),k=last?total():S.k-1,who=holder(o,k);
+  const box=waiting(who===S.seat?"잠시 기다립니다.":`${who}번이 ${k===0?"제시어를 고르고":k%2?"그리고":"낱말을 쓰고"} 있습니다. 잠시 기다립니다.`,S.timeup&&h("p",{},"시간이 끝났습니다.")),note=h("p");
+  box.append(note);show(box);
+  // 오래 멈췄을 때만 보이는 나가는 길. 같은 번호로 다시 들어오면 하던 곳부터 이어짐
+  const t=setTimeout(()=>box.append(h("button",{class:"small corner",onclick:()=>go("start")},"처음으로")),60000);cleanup.push(()=>clearTimeout(t));
+  poll(async on=>{const a=await call({할일:"받기",방:S.room,판:S.r,주인:o,...(last?{모두:total()}:{차례:k})});
+    if(!on()||!a.ok||a.내용==null)return;
+    if(last)go("reveal",{chain:a.내용,word:a.내용[0],at:0,seen:0,timeup:false});
+    else if(S.k%2)beginDraw(a.내용);
+    else go("write",{got:a.내용,draft:"",timeup:false});
+    return true},1500,note)}
 
 /* 그림 그려 내기 */
 function paint(cv,strokes){
@@ -252,11 +298,11 @@ function fitted(strokes,cls){
 const eyes=()=>h("p",{class:"eyes"},"옆 사람 화면은 보지 않습니다.");
 
 /* ③ 그리기 */
-function beginDraw(){go("draw",{strokes:[],deadline:Date.now()+DRAW_MS,timeup:false})}
+function beginDraw(word){go("draw",{got:word,strokes:[],deadline:Date.now()+DRAW_MS,timeup:false})}
 function draw(){
   if(Date.now()>=S.deadline)return endDraw(true);
   let ink=INKS[0],size=SIZES[0],erase=false,cur=null,pid=null;
-  const word=lastWord(),clock=h("div",{class:"time"});
+  const word=S.got,clock=h("div",{class:"time"});
   const inks=INKS.map(c=>h("button",{class:"ink","aria-label":"색",onclick:()=>{ink=c;erase=false;mark()}},h("i",{style:`width:30px;height:30px;background:${c}`})));
   const sizes=SIZES.map((w,i)=>h("button",{class:"ink","aria-label":i?"굵게":"가늘게",onclick:()=>{size=w;erase=false;mark()}},h("i",{style:`width:${i?24:10}px;height:${i?24:10}px;background:var(--ink)`})));
   const er=h("button",{class:"wide",onclick:()=>{erase=true;mark()}},"지우개");
@@ -283,37 +329,20 @@ function draw(){
   const tick=()=>{const left=S.deadline-Date.now();if(left<=0)return done(true);const s=Math.min(60,Math.ceil(left/1000));clock.textContent=s;clock.classList.toggle("low",s<=10)};
   const t=setInterval(tick,200);cleanup.push(()=>clearInterval(t));
   app.replaceChildren(h("div",{class:"screen"},
-    h("div",{class:"bar"},h("div",{},h("div",{class:"word"},word,COUNTRIES.includes(word.trim())&&h("span",{class:"flag"},"국기를 그려도 됩니다.")),h("div",{class:"note"},"말하지 않습니다. 글자와 숫자도 쓰지 않습니다. 그림은 선생님 화면에 보입니다.")),clock,h("button",{class:"main",onclick:()=>done(false)},"다 그렸습니다")),
+    h("div",{class:"bar"},h("div",{},h("div",{class:"word"},word,COUNTRIES.includes(word.trim())&&h("span",{class:"flag"},"국기를 그려도 됩니다.")),h("div",{class:"note"},"말하지 않습니다. 글자와 숫자도 쓰지 않습니다. 그림은 선생님 화면에 보입니다.")),clock,h("button",{class:"main",onclick:()=>done(false)},"넘기기")),
     h("div",{class:"work"},st,h("div",{class:"tools"},inks,sizes,er,
       h("button",{class:"wide",onclick:()=>{if(cur)return;S.strokes.pop();save();redraw()}},"되돌리기"),
       h("button",{class:"wide",onclick:()=>{if(cur||!S.strokes.length)return;S.strokes.push({x:1});save();redraw()}},"모두 지우기"))),eyes()));
   mark();tick()}
 function endDraw(timeup){
   let from=0;S.strokes.forEach((s,i)=>{if(s.x)from=i+1});
-  go("cover",{entries:[...S.entries,{s:S.strokes.slice(from)}],strokes:[],deadline:0,timeup});send()}
-
-/* ④ 가림 */
-function holdBtn(label,fn){
-  const b=h("button",{class:"hold"},h("i"),h("span",{},label)),born=performance.now();let t;
-  const off=()=>{clearTimeout(t);b.classList.remove("down")};
-  b.addEventListener("pointerdown",e=>{if(performance.now()-born<700)return;off();b.classList.add("down");t=setTimeout(fn,HOLD_MS)});
-  for(const k of["pointerup","pointercancel","pointerleave"])b.addEventListener(k,off);
-  cleanup.push(off);return b}
-function cover(){
-  show();
-  app.replaceChildren(h("div",{class:"screen center cover"},
-    S.timeup&&h("p",{},"시간이 끝났습니다."),
-    h("p",{class:"lead"},turnSeat()+"번에게 넘깁니다."),
-    h("p",{},"받은 사람이 버튼을 1초 동안 누릅니다."),
-    holdBtn("받았습니다",()=>nextIsDraw()?beginDraw():go("write",{draft:"",timeup:false}))))}
+  pass(pack(S.strokes.slice(from)),timeup)}
 
 /* ⑤ 낱말 쓰기 */
 function write(){
   show();
-  const {st}=fitted(S.entries[S.entries.length-1].s);
-  const btn=h("button",{class:"main",disabled:!S.draft.trim(),onclick:()=>{
-    const w=S.draft.trim();if(!w)return;
-    const entries=[...S.entries,{w}];go(entries.length>=total()?"ready":"cover",{entries,draft:"",timeup:false});send()}},"다 썼습니다");
+  const {st}=fitted(unpack(S.got));
+  const btn=h("button",{class:"main",disabled:!S.draft.trim(),onclick:()=>{const w=S.draft.trim();if(w)pass(w)}},"넘기기");
   const inp=h("input",{type:"text",maxLength:15,value:S.draft,autocomplete:"off",spellcheck:false,"aria-label":"낱말",
     oninput:e=>{S.draft=e.target.value;btn.disabled=!S.draft.trim();save()},
     onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)e.target.blur()}});
@@ -321,17 +350,10 @@ function write(){
     h("div",{class:"bar"},h("p",{class:"lead"},"무엇을 그린 것입니까? 낱말로 씁니다.")),
     h("div",{class:"work"},st,h("div",{class:"ask"},inp,h("p",{class:"note"},"그린 사람에게 묻거나 보여주지 않습니다."),btn)),eyes()))}
 
-/* ⑥ 공개 전 */
-function ready(){
-  show();
-  app.replaceChildren(h("div",{class:"screen center cover"},
-    h("p",{class:"lead"},"한 바퀴를 돌았습니다."),h("p",{},"모두 모여 함께 봅니다."),
-    holdBtn("공개하기",()=>go("reveal",{at:0,seen:0}))))}
-
 /* ⑦ 공개 */
 function reveal(){
   show();
-  const all=[{w:S.word},...S.entries],end=all.length;
+  const all=S.chain.map((x,i)=>i%2?{s:unpack(x)}:{w:x}),end=all.length;
   S.seen=Math.max(S.seen||0,S.at);
   const label=i=>i===0?"처음 제시어":i===end-1?"마지막 낱말":Math.ceil(i/2)+"번째 "+(all[i].s?"그림":"낱말");
   const strip=h("div",{class:"strip"},all.map((x,i)=>{
@@ -344,7 +366,7 @@ function reveal(){
     body=h("div",{class:"screen center fill",style:"padding:0"},
       h("div",{class:"pair"},h("div",{},h("p",{class:"note"},"처음 제시어"),h("strong",{},S.word)),h("div",{},h("p",{class:"note"},"마지막 낱말"),h("strong",{},all[end-1].w))),
       h("p",{class:"lead"},"텔레파시가 통했습니까, 산으로 갔습니까?"),
-      h("button",{class:"main",onclick:newGame},"다음 문제"));
+      h("button",{class:"main",onclick:nextRound},"다음 문제"));
   }else{
     const x=all[S.at];
     head=h("div",{class:"bar"},h("p",{class:"lead"},label(S.at)),h("button",{class:"main",onclick:()=>go("reveal",{at:S.at+1})},"다음"));
@@ -353,7 +375,9 @@ function reveal(){
   app.replaceChildren(h("div",{class:"screen"},head,body,strip))}
 
 document.addEventListener("contextmenu",e=>e.preventDefault());
-render();flush();
+render();flush("fast");flush("slow");
+// 그리거나 쓰는 동안에도 자리에 있다는 것을 알림(자리를 빼앗기지 않게)
+setInterval(()=>{if(["pick","draw","write","reveal"].includes(S.phase))call({할일:"방"}).catch(()=>{})},50000);
 </script>
 </body>
 </html>
